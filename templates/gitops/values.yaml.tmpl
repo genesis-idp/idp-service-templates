@@ -1,0 +1,28 @@
+# GitOps overlay: ${{ENV}}. Created by the platform scaffolder.
+#
+# This file records what to run. The platform Helm chart decides how. CI copies
+# tier, migrations, and ai.enabled from platform.yaml with
+# 3-platform-contracts/scripts/sync-contract.sh; don't edit them by hand.
+app:
+  name: ${{SERVICE_NAME}}
+  ownerTeam: ${{OWNER_TEAM}}
+  costCenter: ${{COST_CENTER}}
+  dataClassification: ${{DATA_CLASSIFICATION}}
+  environment: ${{ENV}}
+tier: ${{TIER}}
+image:
+  repository: acmeplatform.azurecr.io/${{SERVICE_NAME}}
+  tag: "0.0.0-scaffold"
+# The platform chart release, tag app-chart/vVERSION. Change it in a pull request.
+platformChart:
+  version: "${{CHART_VERSION}}"
+serviceAccount:
+  annotations:
+    # Replaced with the managed identity client ID after the first Terraform apply.
+    azure.workload.identity/client-id: "00000000-0000-0000-0000-000000000000"
+externalSecret:
+  enabled: true
+  remoteKey: platform-${{ENV}}-${{SERVICE_NAME}}-config
+migrations:
+  enabled: false
+  command: []

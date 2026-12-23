@@ -1,0 +1,8 @@
+bin
+*_test.go
+.git
+.github
+.platform
+.env
+.env.*
+*.md

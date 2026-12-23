@@ -1,0 +1,19 @@
+# Golden path template manifest. See ../nodejs/template.yaml.
+apiVersion: platform.acme.io/v1
+kind: GoldenPathTemplate
+metadata:
+  name: dotnet
+  version: 1.0.0
+  owner: runtime-guild-dotnet
+spec:
+  runtime: dotnet
+  description: ASP.NET Core 10 minimal API with OpenTelemetry, JSON console logs, and health and readiness checks.
+  status: stable
+  provides:
+    - Chainguard multi-stage Dockerfile (non-root runtime)
+    - OpenTelemetry traces and metrics over OTLP
+    - JSON console logs with trace and span IDs
+    - /healthz (liveness) and /readyz (readiness)
+    - Migration entry point (dotnet Service.dll migrate)
+    - Caller workflow pinned to the golden-path workflow @v1
+    - Runtime-specific .gitignore for build output and local configuration

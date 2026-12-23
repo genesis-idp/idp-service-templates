@@ -1,0 +1,16 @@
+// Markdown lint rules for the documentation. Prose style follows the Google
+// developer documentation style guide: https://developers.google.com/style
+{
+  "config": {
+    "default": true,
+    // Wrapped prose is about 80 characters, but tables, links, and code
+    // blocks can't wrap.
+    "MD013": false,
+    // Changelogs repeat "Features" under each release.
+    "MD024": { "siblings_only": true },
+    // Tables use the compact "|---|" separator.
+    "MD060": false
+  },
+  "globs": ["**/*.md"],
+  "ignores": ["**/node_modules/**"]
+}

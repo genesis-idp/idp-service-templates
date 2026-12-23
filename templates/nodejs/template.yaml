@@ -1,0 +1,20 @@
+# Golden path template manifest. The scaffolder reads this file and copies
+# every other file in the directory into the new service, replacing
+# ${{PLACEHOLDER}} tokens. This file isn't copied.
+apiVersion: platform.acme.io/v1
+kind: GoldenPathTemplate
+metadata:
+  name: nodejs
+  version: 1.0.0
+  owner: runtime-guild-nodejs
+spec:
+  runtime: nodejs                     # must match spec.runtime in the contract schema
+  description: Node.js 22 HTTP service with OpenTelemetry, structured JSON logs, health and readiness probes, and a migration entry point.
+  provides:
+    - Chainguard multi-stage Dockerfile (non-root, distroless runtime)
+    - OpenTelemetry traces and metrics over OTLP (src/telemetry.js)
+    - Prometheus request rate, error, and latency metrics at /metrics (src/metrics.js)
+    - Structured JSON logs with trace and span IDs (src/logger.js)
+    - /healthz (liveness) and /readyz (readiness)
+    - Database migration entry point (src/migrate.js)
+    - Caller workflow pinned to the golden-path workflow @v1

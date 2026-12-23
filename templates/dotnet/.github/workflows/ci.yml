@@ -1,0 +1,18 @@
+# Caller workflow. Product teams own no pipeline logic: the build, scan, sign,
+# infrastructure, and GitOps steps live in the platform's versioned reusable
+# workflow (repository 4). platform.yaml spec.blueprint selects where the
+# service runs.
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+  id-token: write      # OIDC: Azure login and keyless Cosign signing, no static secrets
+  attestations: write
+  pull-requests: write # pr-risk: risk label, review requests, and the AI pre-review comment
+jobs:
+  golden-path:
+    uses: genesis-idp/idp-service-templates/.github/workflows/golden-path-container.yml@v1
+    secrets: inherit
