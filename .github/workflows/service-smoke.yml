@@ -1,0 +1,121 @@
+# =============================================================================
+# Service smoke test (reusable workflow)
+#
+# Proves that a clean checkout of a service builds and starts, with no cloud
+# credentials, no secrets, and no other repository checked out:
+#   1. For a Node.js service (package-lock.json present): npm ci, then the
+#      service's check and test scripts if it defines them. For a Go service
+#      (go.mod present): go vet and go test, with the Go release that go.mod names.
+#   2. Builds the Dockerfile, and checks that the image doesn't run as root.
+#   3. Starts the container, waits for the health endpoint to answer, then
+#      sends SIGTERM and expects a clean exit.
+#
+# scripts/capability-matrix.sh runs these same steps against each starter, so
+# keep every `run` step free of expressions, and pass inputs through `env`.
+#
+# It complements golden-path-container.yml, which also needs the platform
+# contracts, Azure, and the GitOps repository. Callers pin it to a full commit
+# SHA, like the golden path workflow.
+# =============================================================================
+name: service-smoke
+
+on:
+  workflow_call:
+    inputs:
+      dockerfile:
+        description: Path to the Dockerfile in the calling repository.
+        type: string
+        default: Dockerfile
+      port:
+        description: Port the container listens on.
+        type: number
+        default: 8080
+      health-path:
+        description: Path that returns 2xx once the service is up.
+        type: string
+        default: /healthz
+      node-version:
+        description: Node.js version for the npm steps.
+        type: string
+        default: "22"
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Detect the runtime
+        id: runtime
+        run: |
+          if [[ -f package-lock.json ]]; then echo "node=true" >> "$GITHUB_OUTPUT"; fi
+          if [[ -f go.mod ]]; then echo "go=true" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: steps.runtime.outputs.node == 'true'
+        with:
+          node-version: ${{ inputs.node-version }}
+
+      - name: Install and check the Node.js service
+        if: steps.runtime.outputs.node == 'true'
+        run: |
+          npm ci --ignore-scripts
+          npm run check --if-present
+          npm test --if-present
+
+      # The runner's own Go downloads the exact release that go.mod names.
+      - name: Vet and test the Go service
+        if: steps.runtime.outputs.go == 'true'
+        run: |
+          go vet ./...
+          go test ./...
+
+      - name: Build the image
+        env:
+          DOCKERFILE: ${{ inputs.dockerfile }}
+        run: docker build --file "$DOCKERFILE" --tag "smoke:${GITHUB_SHA}" .
+
+      - name: Check that the image runs as non-root
+        run: |
+          user=$(docker image inspect --format '{{.Config.User}}' "smoke:${GITHUB_SHA}")
+          case ${user%%:*} in
+            "" | root | 0)
+              echo "::error::The image runs as root. Set a non-root USER in the runtime stage."
+              exit 1 ;;
+          esac
+          echo "The image runs as ${user}."
+
+      - name: Start the container, probe its health endpoint, and stop it
+        env:
+          PORT: ${{ inputs.port }}
+          HEALTH_PATH: ${{ inputs.health-path }}
+        run: |
+          name="smoke-${GITHUB_SHA}"
+          trap 'docker rm -f "$name" >/dev/null' EXIT
+          docker run --detach --name "$name" --env "PORT=${PORT}" --publish "127.0.0.1:${PORT}:${PORT}" "smoke:${GITHUB_SHA}"
+          healthy=false
+          for _ in $(seq 1 30); do
+            if curl -fsS "http://127.0.0.1:${PORT}${HEALTH_PATH}"; then echo; healthy=true; break; fi
+            sleep 2
+          done
+          if [[ $healthy != true ]]; then
+            docker logs "$name"
+            echo "::error::${HEALTH_PATH} didn't answer within 60 seconds."
+            exit 1
+          fi
+          # SIGTERM, then SIGKILL after 30 seconds, as Kubernetes does. A service
+          # that ignores or dies from SIGTERM drops requests on every deployment.
+          docker stop --time 30 "$name" >/dev/null
+          code=$(docker inspect --format '{{.State.ExitCode}}' "$name")
+          if [[ $code != 0 ]]; then
+            docker logs "$name"
+            echo "::error::The service exited with code ${code} after SIGTERM. Handle SIGTERM: finish open requests, then exit 0."
+            exit 1
+          fi
+          echo "Smoke test passed: ${HEALTH_PATH} answered, and the service stopped cleanly." >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,38 @@
+# Standalone checks for the reusable workflows, rulesets, and starters. They
+# need no other repository and no secrets.
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+env:
+  ACTIONLINT_VERSION: "1.7.7"
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Install actionlint and verify its checksum
+        run: |
+          curl -fsSL -o actionlint.tar.gz "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757  actionlint.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar xzf actionlint.tar.gz -C "$RUNNER_TEMP/bin" actionlint
+          rm actionlint.tar.gz
+      - name: Lint the workflows and the starters' callers
+        run: |
+          "$RUNNER_TEMP/bin/actionlint" .github/workflows/*.yml templates/*/.github/workflows/*.yml
+      - name: Check the scripts with ShellCheck
+        run: shellcheck rulesets/*.sh
+      - name: Parse every JSON and YAML file
+        run: |
+          find . -name '*.json' -not -path './.git/*' -print0 | xargs -0 -n1 jq empty
+          find . \( -name '*.yml' -o -name '*.yaml' \) -not -path './.git/*' -print0 | xargs -0 -n1 yq 'true' >/dev/null
+      - name: Check the Node.js starter's syntax
+        working-directory: templates/nodejs
+        run: for f in src/*.js; do node --check "$f"; done

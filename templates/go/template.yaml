@@ -1,0 +1,22 @@
+# Golden path template manifest. See ../nodejs/template.yaml.
+apiVersion: platform.acme.io/v1
+kind: GoldenPathTemplate
+metadata:
+  name: go
+  version: 1.0.0
+  owner: runtime-guild-go
+spec:
+  runtime: go
+  description: Go HTTP service on the standard library, with OpenTelemetry traces, structured JSON logs, health and readiness probes, and a migration entry point.
+  status: stable
+  provides:
+    - Chainguard multi-stage Dockerfile (non-root, static binary, base images pinned by digest)
+    - Exact Go toolchain from go.mod, and modules pinned in go.sum
+    - OpenTelemetry traces over OTLP (telemetry.go)
+    - Prometheus request rate, error, and latency metrics at /metrics (platform.go)
+    - Structured JSON logs with trace and span IDs (logger.go)
+    - /healthz (liveness) and /readyz (readiness)
+    - Graceful shutdown that finishes requests in flight (main.go)
+    - Migration entry point (/service migrate)
+    - Caller workflow pinned to the golden-path workflow @v1
+    - Runtime-specific .gitignore for build output and local configuration

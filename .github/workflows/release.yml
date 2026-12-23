@@ -1,0 +1,36 @@
+# Release automation for the platform-workflows repository.
+#
+# release-please reads Conventional Commits on main and keeps a release pull
+# request open. Merging it tags vX.Y.Z and publishes release notes. This
+# workflow then moves the major tag (v1) to the new release, so every service
+# pinned to @v1 picks up non-breaking changes. A breaking change (feat!: or
+# BREAKING CHANGE:) produces v2.0.0 and a new v2 tag; services on @v1 stay put
+# until they opt in.
+name: release
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - id: release
+        uses: googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071 # v4.4.1
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        if: steps.release.outputs.release_created == 'true'
+
+      - name: Move the major tag
+        if: steps.release.outputs.release_created == 'true'
+        env:
+          MAJOR: v${{ steps.release.outputs.major }}
+          TAG: ${{ steps.release.outputs.tag_name }}
+        run: |
+          git tag -f "$MAJOR" "$TAG"
+          git push -f origin "$MAJOR"
