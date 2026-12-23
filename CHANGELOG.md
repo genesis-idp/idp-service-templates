@@ -5,6 +5,13 @@ Release notes for the golden-path reusable workflow. Versions follow
 which moves to each new minor and patch release. release-please writes this
 file from Conventional Commits.
 
+## [1.5.0](https://github.com/genesis-idp/idp-service-templates/compare/v1.4.0...v1.5.0) (2026-12-23)
+
+
+### Features
+
+* seed idp-service-templates from idp-reference-architecture 36b4a84 ([d996ffe](https://github.com/genesis-idp/idp-service-templates/commit/d996ffe5d5fc26454715f2790c778cf166412eb9))
+
 ## 1.5.0 (2026-12-05)
 
 ### Features
